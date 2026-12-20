@@ -50,6 +50,15 @@ window.DP = window.DP || {};
     return { marine: m.data, wind: w.data, at: Math.min(m.at, w.at), stale: m.stale || w.stale };
   }
 
+  // Daily mean sea temperature from late 2022 (start of the marine archive) to a week ahead.
+  function sstYear(s, force) {
+    const end = new Date(parse(today()).getTime() + 7 * 864e5);
+    const endStr = end.getFullYear() + '-' + String(end.getMonth() + 1).padStart(2, '0') + '-' + String(end.getDate()).padStart(2, '0');
+    const url = 'https://marine-api.open-meteo.com/v1/marine?latitude=' + s.lat + '&longitude=' + s.lon +
+      '&daily=sea_surface_temperature_mean&start_date=2022-11-23&end_date=' + endStr + '&cell_selection=sea&timezone=Asia%2FJerusalem';
+    return getJSON('sst-' + s.id, url, force);
+  }
+
   // Helpers shared by the tabs.
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -95,6 +104,6 @@ window.DP = window.DP || {};
     t.style.top = Math.max(6, y - h - 12) + 'px';
   }
 
-  DP.weather = { PLACES, forest, spot };
+  DP.weather = { PLACES, forest, spot, sstYear };
   DP.util = { parse, dayLabel, today, esc, compass, ago, settings, saveSettings, tip };
 })();

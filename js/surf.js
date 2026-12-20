@@ -120,10 +120,12 @@
           x.lit.map((y) => '<tr><td>' + y.t.slice(11) + '</td><td class="num">' + y.h.toFixed(1) + ' m</td><td>' + size(y.h, y.p) + '</td><td class="num">' + Math.round(y.p) + ' s</td><td>' + Math.round(y.wind) + ' ' + compass(y.windDir) + ' <span class="muted small">' + windKind(y.windDir, y.wind) + '</span></td><td><span class="dot ' + cls(y.r) + '"></span>' + RATING[y.r] + '</td></tr>').join('') +
           '</tbody></table></div></details>').join('') +
         '<p class="small muted">Ratings are a rule of thumb for a Tel Aviv beach break: waist to overhead waves, a longer period (8 s+) and offshore or light wind are best; onshore wind over 12 km/h makes it choppy.</p>' +
-      '</section>';
+      '</section>' +
+      '<section class="card" id="sst"><h2>Water temperature through the year</h2><p class="muted small">Loading…</p></section>';
 
     root.querySelectorAll('.seg button').forEach((b) => { b.onclick = () => { s.spot = b.dataset.s; saveSettings(s); onSpot(b.dataset.s); }; });
     drawWaves(root.querySelector('#wave-chart'), ahead.filter((x) => x.t.slice(0, 10) <= days[days.length - 1]), light);
+    sstSection(root.querySelector('#sst'), spot);
     document.getElementById('updated').textContent = 'Updated ' + ago(res.at) + (res.stale ? ' (offline copy)' : '') + '.';
   }
 
@@ -165,6 +167,94 @@
       cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible');
       tip('<b>' + dayLabel(x.t.slice(0, 10)) + ' ' + x.t.slice(11) + '</b><br>' + x.h.toFixed(1) + ' m (' + size(x.h, x.p) + ') · ' + Math.round(x.p) + ' s<br>Wind ' + Math.round(x.wind) + ' km/h ' + compass(x.windDir) + ' · ' + RATING[x.r],
         r.left + cx * (r.width / W), r.top + y(x.h) * (r.height / Ht));
+    };
+    hit.addEventListener('mousemove', move);
+    hit.addEventListener('touchstart', move, { passive: true });
+    hit.addEventListener('touchmove', move, { passive: true });
+    hit.addEventListener('click', (e) => { move(e); e.stopPropagation(); });
+    hit.addEventListener('mouseleave', () => { cross.setAttribute('visibility', 'hidden'); tip(null); });
+  }
+
+  // ---- Water temperature through the year ----
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MSTART = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
+  function doy(d) { const m = +d.slice(5, 7), da = +d.slice(8, 10); return Math.min(364, MSTART[m - 1] + da - 1); } // Feb 29 shares Mar 1
+  function doyLabel(i) { let m = 0; while (MSTART[m + 1] <= i) m++; return (i - MSTART[m] + 1) + ' ' + MON[m]; }
+  // Common wetsuit guide for surfing (water temperature only; wind makes it feel colder).
+  function suit(t) { return t >= 24 ? 'Boardshorts' : t >= 21 ? 'Shorty / 2 mm' : t >= 18 ? '3/2 mm full' : t >= 15 ? '4/3 mm full' : '5/4 mm + boots'; }
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+  async function sstSection(box, spot) {
+    let r;
+    try { r = await DP.weather.sstYear(spot); } catch (e) { box.querySelector('p').textContent = 'Could not load the sea-temperature history. Tap ↻ to try again.'; return; }
+    if (!box.isConnected) return;
+    const T = r.data.daily.time, V = r.data.daily.sea_surface_temperature_mean;
+    const now = today(), year = now.slice(0, 4);
+    const past = Array.from({ length: 365 }, () => []), pastYears = new Set();
+    const cur = [];
+    T.forEach((d, i) => {
+      if (V[i] == null) return;
+      if (d.slice(0, 4) < year) { past[doy(d)].push(V[i]); pastYears.add(d.slice(0, 4)); }
+      else if (d.slice(0, 4) === year) cur.push({ d, i: doy(d), v: V[i], fut: d > now });
+    });
+    // Usual temperature per day: mean of past years, smoothed over a week; band = coldest to warmest year.
+    const raw = past.map((a) => a.length ? { m: avg(a), lo: Math.min(...a), hi: Math.max(...a) } : null);
+    const usual = raw.map((_, i) => {
+      const w = []; for (let k = -3; k <= 3; k++) { const x = raw[(i + k + 365) % 365]; if (x) w.push(x); }
+      return w.length ? { m: avg(w.map((x) => x.m)), lo: avg(w.map((x) => x.lo)), hi: avg(w.map((x) => x.hi)) } : null;
+    });
+    const today_ = cur.filter((x) => !x.fut).pop();
+    const u = today_ && usual[today_.i];
+    const diff = today_ && u ? today_.v - u.m : null;
+    const yrs = [...pastYears].sort();
+    const months = MON.map((name, m) => {
+      const p = [], c = [];
+      for (let i = MSTART[m]; i < MSTART[m + 1]; i++) p.push(...past[i]);
+      cur.forEach((x) => { if (!x.fut && x.i >= MSTART[m] && x.i < MSTART[m + 1]) c.push(x.v); });
+      return { name, m: p.length ? avg(p) : null, lo: p.length ? Math.min(...p) : null, hi: p.length ? Math.max(...p) : null, c: c.length ? avg(c) : null };
+    });
+    box.innerHTML = '<h2>Water temperature through the year</h2>' +
+      (today_ ? '<p><b>' + today_.v.toFixed(1) + '°C now</b>' + (diff != null ? ' · ' + (Math.abs(diff) < 0.3 ? 'about usual for ' + doyLabel(today_.i) : Math.abs(diff).toFixed(1) + '° ' + (diff > 0 ? 'warmer' : 'colder') + ' than usual for ' + doyLabel(today_.i)) : '') + ' · suit: <b>' + suit(today_.v) + '</b></p>' : '') +
+      '<div class="chart" id="sst-chart"></div>' +
+      '<div class="legend"><span><span class="ln"></span>' + year + '</span><span><span class="ln avg"></span>Usual (' + (yrs[0] === '2022' ? 'late 2022' : yrs[0]) + '–' + yrs[yrs.length - 1] + ' average)</span><span><span class="sw band"></span>Coldest to warmest year</span></div>' +
+      '<details><summary>Month by month</summary><div class="table-wrap"><table><thead><tr><th>Month</th><th class="num">Usual</th><th class="num">Range</th><th class="num">' + year + '</th><th>Suit</th></tr></thead><tbody>' +
+        months.map((x) => '<tr><td>' + x.name + '</td><td class="num">' + (x.m != null ? x.m.toFixed(1) + '°' : '–') + '</td><td class="num">' + (x.lo != null ? Math.round(x.lo) + '–' + Math.round(x.hi) + '°' : '–') + '</td><td class="num">' + (x.c != null ? x.c.toFixed(1) + '°' : '–') + '</td><td>' + (x.m != null ? suit(x.m) : '–') + '</td></tr>').join('') +
+      '</tbody></table></div></details>' +
+      '<p class="small muted">Daily mean sea-surface temperature off ' + esc(spot.name) + ' (Open-Meteo marine model, from late 2022). Dashed = the week ahead. Suit guide: 24°+ boardshorts, 21–24 shorty or 2 mm, 18–21 3/2 mm, 15–18 4/3 mm.</p>';
+    drawSst(box.querySelector('#sst-chart'), usual, cur, today_, year);
+  }
+
+  function drawSst(box, usual, cur, today_, year) {
+    const W = Math.max(320, box.clientWidth || 340), Ht = 200, L = 30, B = 22, T = 10;
+    const vals = usual.filter(Boolean).flatMap((x) => [x.lo, x.hi]).concat(cur.map((x) => x.v));
+    const lo = Math.floor(Math.min(...vals) / 5) * 5, hi = Math.ceil(Math.max(...vals) / 5) * 5;
+    const x = (i) => L + (W - L - 4) * i / 364;
+    const y = (v) => T + (Ht - T - B) * (1 - (v - lo) / (hi - lo));
+    let svg = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" width="100%" height="' + Ht + '" role="img" aria-label="Sea temperature through the year, this year against the usual">';
+    for (let g = lo; g <= hi; g += 5) svg += '<line class="grid" x1="' + L + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '"/><text x="' + (L - 4) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '°</text>';
+    MON.forEach((m, k) => { svg += '<text x="' + x((MSTART[k] + MSTART[k + 1]) / 2) + '" y="' + (Ht - 6) + '" text-anchor="middle">' + (W < 360 ? m[0] : m) + '</text>'; });
+    const pts = usual.map((u, i) => (u ? i : null)).filter((i) => i != null);
+    svg += '<path class="sband" d="M' + pts.map((i) => x(i).toFixed(1) + ',' + y(usual[i].hi).toFixed(1)).join('L') + 'L' + pts.slice().reverse().map((i) => x(i).toFixed(1) + ',' + y(usual[i].lo).toFixed(1)).join('L') + 'Z"/>';
+    svg += '<path class="aline" d="M' + pts.map((i) => x(i).toFixed(1) + ',' + y(usual[i].m).toFixed(1)).join('L') + '"/>';
+    const line = (a, c) => a.length > 1 ? '<path class="mline' + c + '" d="M' + a.map((p) => x(p.i).toFixed(1) + ',' + y(p.v).toFixed(1)).join('L') + '"/>' : '';
+    const done = cur.filter((p) => !p.fut), fut = cur.filter((p) => p.fut);
+    svg += line(done, '') + line((today_ ? [today_] : []).concat(fut), ' fut');
+    if (today_) svg += '<circle class="mdot" cx="' + x(today_.i) + '" cy="' + y(today_.v) + '" r="5"/>';
+    svg += '<line class="cross" id="scross" x1="0" x2="0" y1="' + T + '" y2="' + (Ht - B) + '" visibility="hidden"/>';
+    svg += '<rect class="hit" x="' + L + '" y="' + T + '" width="' + (W - L) + '" height="' + (Ht - T - B) + '"/></svg>';
+    box.innerHTML = svg;
+    const svgEl = box.querySelector('svg'), hit = box.querySelector('.hit'), cross = box.querySelector('#scross');
+    const byDay = {}; cur.forEach((p) => { byDay[p.i] = p; });
+    const move = (e) => {
+      const pt = e.touches ? e.touches[0] : e;
+      const r = svgEl.getBoundingClientRect();
+      const vx = (pt.clientX - r.left) * (W / r.width);
+      const i = Math.max(0, Math.min(364, Math.round((vx - L) / (W - L - 4) * 364)));
+      const u = usual[i], c = byDay[i];
+      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+      tip('<b>' + doyLabel(i) + '</b>' + (c ? '<br>' + year + ': ' + c.v.toFixed(1) + '°C' + (c.fut ? ' (forecast)' : '') : '') +
+        (u ? '<br>Usual ' + u.m.toFixed(1) + '°C (' + u.lo.toFixed(0) + '–' + u.hi.toFixed(0) + ')<br>Suit: ' + suit(c ? c.v : u.m) : ''),
+        r.left + x(i) * (r.width / W), r.top + y(c ? c.v : u ? u.m : lo) * (r.height / Ht));
     };
     hit.addEventListener('mousemove', move);
     hit.addEventListener('touchstart', move, { passive: true });

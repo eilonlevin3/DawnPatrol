@@ -52,6 +52,10 @@ Home-screen setup: Safari → https://eilonlevin3.github.io/DawnPatrol/ → Shar
 - **Wave size in body heights** (owner, 2026-12-20): ankle / knee / thigh / waist / chest / shoulder / head high /
   overhead / double overhead, for a ~1.75 m adult, on the breaking face = forecast height × 1.0 (<7 s), × 1.3
   (7-10 s), × 1.5 (10 s+). Shown in the Now card, the before-work rows, the day tables and the chart tooltip.
+- **Water temperature through the year** (owner, 2026-12-20: "a yearly water temperature in the Mediterranean"),
+  last section of Surf: daily mean SST from the marine API (start 2022-11-23, the archive start, to a week ahead),
+  this year (blue) vs usual = mean of past years, smoothed ±3 days, with a coldest-to-warmest band; month table and a
+  common wetsuit guide (24+ boardshorts, 21-24 shorty/2 mm, 18-21 3/2, 15-18 4/3, else 5/4).
 
 ## Ideas not built yet (ask the owner first)
 
