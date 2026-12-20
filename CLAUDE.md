@@ -36,11 +36,12 @@ Home-screen setup: Safari → https://eilonlevin3.github.io/DawnPatrol/ → Shar
 
 ## Decisions so far
 
-- **Mud model** (bike.js): hourly, over the last 21 days and the next 7: `mud += rain`, capped at 12 mm;
-  `mud -= ET0 × K`. Go ≤ 2, Maybe ≤ 5, else Muddy; "Raining" if rain ≥ 0.3 mm or chance ≥ 60% at ride time.
-  K from the setting "How fast the trails dry": slow 1.8 / normal 2.5 / fast 3.5. Calibrated so a soaking rain
-  needs about two dry sunny days (the owner's rule). If the owner reports mud on a Go day (or dry on a Muddy
-  day), tune K or the thresholds and write the case here.
+- **Mud %** (bike.js, owner 2026-12-20: "I want percentages", 0% only in summer-dry ground): top-3-cm soil
+  moisture from Open-Meteo (mean of 0-1 cm and 1-3 cm, m³/m³) scaled 0.20 → 0% (Ben Shemen summer floor in ERA5,
+  Jun-Sep 2026) to 0.50 → 100% (winter-storm saturation, peaks 0.50-0.53). Bands: <20 Dry, <40 Tacky, <60 Soft,
+  <80 Muddy, else Soaked. Verdict from "Your limit" (careful 30 / normal 40 / relaxed 50): Go under it, Maybe up to
+  +20, then Too wet; Raining if rain ≥ 0.3 mm or chance ≥ 60% at ride time. Replaced the first yes/no bucket model,
+  which read 0% three days after rain. Tune DRY_SM/WET_SM or the limits from the owner's trail reports.
 - **Ride time** setting (05–08, default 06:00). The verdict is for this morning until two hours after ride time,
   then for tomorrow.
 - **Surf rating** (surf.js, 0 Flat … 5 Epic): base from wave height (0.3 / 0.5 / 0.8 / 1.3 / 2.0 / 2.8 m steps),
@@ -48,6 +49,9 @@ Home-screen setup: Safari → https://eilonlevin3.github.io/DawnPatrol/ → Shar
   calm +0.5 only when waves ≥ 0.5 m. A rule of thumb for a Tel Aviv beach break, to be tuned with the owner.
 - Both spots share nearly the same offshore model cell, so their wave numbers are close. Say so if asked.
 - "Before work" = sunrise to 09:00.
+- **Wave size in body heights** (owner, 2026-12-20): ankle / knee / thigh / waist / chest / shoulder / head high /
+  overhead / double overhead, for a ~1.75 m adult, on the breaking face = forecast height × 1.0 (<7 s), × 1.3
+  (7-10 s), × 1.5 (10 s+). Shown in the Now card, the before-work rows, the day tables and the chart tooltip.
 
 ## Ideas not built yet (ask the owner first)
 

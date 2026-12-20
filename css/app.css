@@ -116,3 +116,13 @@ select { background: var(--surface-2); color: var(--text); border: 1px solid var
 
 .tip { position: fixed; z-index: 30; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.4); max-width: 260px; }
 .foot { color: var(--text-2); font-size: 12px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.strip .pct { font-size: 18px; font-weight: 800; margin: 2px 0; }
+.gauge-legend.five span { flex: 1; text-align: center; }
+.gauge-legend.five span:first-child { text-align: left; }
+.gauge-legend.five span:last-child { text-align: right; }
+.chart .zone.good { fill: var(--good); fill-opacity: .10; }
+.chart .zone.warn { fill: var(--warn); fill-opacity: .10; }
+.chart .mline { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
+.chart .mline.fut { stroke-dasharray: 5 4; }
+.chart .mdot { fill: var(--series); stroke: var(--surface); stroke-width: 2; pointer-events: none; }
+.size { color: var(--text-2); font-weight: 600; }

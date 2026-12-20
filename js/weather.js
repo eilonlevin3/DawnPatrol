@@ -33,10 +33,10 @@ window.DP = window.DP || {};
   function forest(force) {
     const p = PLACES.forest;
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon +
-      '&hourly=precipitation,precipitation_probability,et0_fao_evapotranspiration,temperature_2m,weather_code' +
+      '&hourly=precipitation,precipitation_probability,temperature_2m,soil_moisture_0_to_1cm,soil_moisture_1_to_3cm' +
       '&daily=precipitation_sum,sunshine_duration,sunrise,temperature_2m_min' +
       '&past_days=21&forecast_days=8&timezone=Asia%2FJerusalem';
-    return getJSON('forest', url, force);
+    return getJSON('forest2', url, force);
   }
 
   async function spot(s, force) {
@@ -80,8 +80,8 @@ window.DP = window.DP || {};
     return h < 48 ? h + ' h ago' : Math.round(h / 24) + ' days ago';
   }
   function settings() {
-    try { return Object.assign({ dry: 'normal', rideHour: 6, spot: 'hilton' }, JSON.parse(localStorage.getItem('dp-settings'))); }
-    catch (e) { return { dry: 'normal', rideHour: 6, spot: 'hilton' }; }
+    try { return Object.assign({ limit: 'normal', rideHour: 6, spot: 'hilton' }, JSON.parse(localStorage.getItem('dp-settings'))); }
+    catch (e) { return { limit: 'normal', rideHour: 6, spot: 'hilton' }; }
   }
   function saveSettings(s) { try { localStorage.setItem('dp-settings', JSON.stringify(s)); } catch (e) {} }
 

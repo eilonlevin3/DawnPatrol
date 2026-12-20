@@ -1,6 +1,6 @@
 /* Network-first app shell so updates show at once; the cached copy when offline.
  * Forecast answers are not cached here (the app keeps the last ones in localStorage). */
-const CACHE = 'dawnpatrol-v1';
+const CACHE = 'dawnpatrol-v2';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/weather.js', 'js/bike.js', 'js/surf.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

@@ -7,13 +7,21 @@
   const { parse, dayLabel, today, esc, compass, ago, settings, saveSettings, tip } = DP.util;
   const RATING = ['Flat', 'Poor', 'Fair', 'Good', 'Very good', 'Epic'];
 
-  function size(h) {
-    if (h < 0.3) return 'flat';
-    if (h < 0.5) return 'knee to thigh';
-    if (h < 0.8) return 'waist';
-    if (h < 1.2) return 'chest to head';
-    if (h < 1.8) return 'overhead';
-    return 'well overhead';
+  // Body-height size of the breaking wave face (owner, 2026-12-20), for an adult of about 1.75 m standing.
+  // The forecast height is the open-sea average of the bigger waves; a longer-period swell stands up taller
+  // when it breaks, so the face is taken as height × 1.0 (under 7 s), × 1.3 (7-10 s), × 1.5 (10 s+).
+  function face(h, p) { return h * (p >= 10 ? 1.5 : p >= 7 ? 1.3 : 1.0); }
+  function size(h, p) {
+    const f = face(h, p || 0);
+    if (f < 0.25) return 'ankle high';
+    if (f < 0.45) return 'knee high';
+    if (f < 0.65) return 'thigh high';
+    if (f < 0.9) return 'waist high';
+    if (f < 1.2) return 'chest high';
+    if (f < 1.45) return 'shoulder high';
+    if (f < 1.75) return 'head high';
+    if (f < 2.4) return 'overhead';
+    return 'double overhead';
   }
   function windKind(dir, kmh) {
     if (kmh < 8) return 'calm';
@@ -84,7 +92,7 @@
       '<div class="seg" role="group" aria-label="Spot">' + DP.weather.PLACES.spots.map((p) => '<button data-s="' + p.id + '"' + (p.id === spot.id ? ' class="on"' : '') + '>' + esc(p.name) + '</button>').join('') + '</div>' +
       '<section class="card verdict ' + cls(cur.r) + '">' +
         '<div class="when">Now at ' + esc(spot.name) + ' · ' + cur.t.slice(11) + '</div>' +
-        '<div class="big">' + cur.h.toFixed(1) + ' m <span class="sub">' + size(cur.h) + '</span></div>' +
+        '<div class="big">' + cur.h.toFixed(1) + ' m <span class="sub">' + size(cur.h, cur.p) + '</span></div>' +
         '<p><b>' + RATING[cur.r] + '</b> · ' + stars(cur.r) + '</p>' +
         '<div class="facts">' +
           fact('Period', Math.round(cur.p) + ' s') +
@@ -97,7 +105,7 @@
         perDay.map((x) => {
           const b = x.dawnBest;
           if (!b) return '<div class="drow"><span class="dd">' + dayLabel(x.d) + '</span><span class="muted">dark or past</span></div>';
-          return '<div class="drow ' + cls(b.r) + '"><span class="dd">' + dayLabel(x.d) + '</span><span class="dh">' + b.h.toFixed(1) + ' m · ' + Math.round(b.p) + ' s</span>' +
+          return '<div class="drow ' + cls(b.r) + '"><span class="dd">' + dayLabel(x.d) + '</span><span class="dh">' + b.h.toFixed(1) + ' m <span class="size">' + size(b.h, b.p).replace(' high', '') + '</span> · ' + Math.round(b.p) + ' s</span>' +
             '<span class="dr"><span class="dot"></span>' + RATING[b.r] + ' at ' + b.t.slice(11) + '</span></div>';
         }).join('') +
       '</div><p class="small muted">Sunrise ' + (sun[days[0]] ? sun[days[0]].rise : '') + '. Best hour of the day: ' +
@@ -108,8 +116,8 @@
       '</section>' +
       '<section class="card"><h2>Day by day</h2>' +
         perDay.map((x, i) => '<details' + (i === 0 ? ' open' : '') + '><summary>' + dayLabel(x.d) + (x.best ? ' · up to ' + Math.max(...x.lit.map((y) => y.h)).toFixed(1) + ' m · ' + RATING[x.best.r] : '') + '</summary>' +
-          '<div class="table-wrap"><table><thead><tr><th>Time</th><th class="num">Waves</th><th class="num">Period</th><th>Wind</th><th>Rating</th></tr></thead><tbody>' +
-          x.lit.map((y) => '<tr><td>' + y.t.slice(11) + '</td><td class="num">' + y.h.toFixed(1) + ' m</td><td class="num">' + Math.round(y.p) + ' s</td><td>' + Math.round(y.wind) + ' ' + compass(y.windDir) + ' <span class="muted small">' + windKind(y.windDir, y.wind) + '</span></td><td><span class="dot ' + cls(y.r) + '"></span>' + RATING[y.r] + '</td></tr>').join('') +
+          '<div class="table-wrap"><table><thead><tr><th>Time</th><th class="num">Waves</th><th>Size</th><th class="num">Period</th><th>Wind</th><th>Rating</th></tr></thead><tbody>' +
+          x.lit.map((y) => '<tr><td>' + y.t.slice(11) + '</td><td class="num">' + y.h.toFixed(1) + ' m</td><td>' + size(y.h, y.p) + '</td><td class="num">' + Math.round(y.p) + ' s</td><td>' + Math.round(y.wind) + ' ' + compass(y.windDir) + ' <span class="muted small">' + windKind(y.windDir, y.wind) + '</span></td><td><span class="dot ' + cls(y.r) + '"></span>' + RATING[y.r] + '</td></tr>').join('') +
           '</tbody></table></div></details>').join('') +
         '<p class="small muted">Ratings are a rule of thumb for a Tel Aviv beach break: waist to overhead waves, a longer period (8 s+) and offshore or light wind are best; onshore wind over 12 km/h makes it choppy.</p>' +
       '</section>';
@@ -155,7 +163,7 @@
       const x = H[i];
       const cx = L + i * bw + bw / 2;
       cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible');
-      tip('<b>' + dayLabel(x.t.slice(0, 10)) + ' ' + x.t.slice(11) + '</b><br>' + x.h.toFixed(1) + ' m (' + size(x.h) + ') · ' + Math.round(x.p) + ' s<br>Wind ' + Math.round(x.wind) + ' km/h ' + compass(x.windDir) + ' · ' + RATING[x.r],
+      tip('<b>' + dayLabel(x.t.slice(0, 10)) + ' ' + x.t.slice(11) + '</b><br>' + x.h.toFixed(1) + ' m (' + size(x.h, x.p) + ') · ' + Math.round(x.p) + ' s<br>Wind ' + Math.round(x.wind) + ' km/h ' + compass(x.windDir) + ' · ' + RATING[x.r],
         r.left + cx * (r.width / W), r.top + y(x.h) * (r.height / Ht));
     };
     hit.addEventListener('mousemove', move);
