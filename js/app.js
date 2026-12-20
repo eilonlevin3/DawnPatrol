@@ -27,7 +27,7 @@
 
   window.addEventListener('hashchange', () => show());
   document.getElementById('refresh').onclick = () => show(true);
-  document.addEventListener('click', () => DP.util.tip(null));
+  document.addEventListener('click', (e) => { if (!e.target.closest('#tip')) DP.util.tip(null); }); // tap outside closes; inside, only the × does
   // Back to the app after a while (the home-screen app stays in memory): refresh old data.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) show('quiet'); });
   if (!location.hash) history.replaceState(null, '', '#/' + tab());

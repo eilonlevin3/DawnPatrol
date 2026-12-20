@@ -97,8 +97,13 @@ window.DP = window.DP || {};
   // Tooltip shared by the charts: tap or hover a mark.
   function tip(html, x, y) {
     const t = document.getElementById('tip');
-    if (!html) { t.hidden = true; return; }
-    t.innerHTML = html; t.hidden = false;
+    if (!html) {
+      t.hidden = true;
+      document.querySelectorAll('#mdot, #cross, #scross').forEach((e) => e.setAttribute('visibility', 'hidden'));
+      return;
+    }
+    t.innerHTML = '<button class="tip-x" type="button" aria-label="Close">×</button>' + html; t.hidden = false;
+    t.querySelector('.tip-x').onclick = (e) => { e.stopPropagation(); tip(null); };
     const w = t.offsetWidth, h = t.offsetHeight;
     t.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, x - w / 2)) + 'px';
     t.style.top = Math.max(6, y - h - 12) + 'px';
