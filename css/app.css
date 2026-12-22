@@ -133,3 +133,13 @@ select { background: var(--surface-2); color: var(--text); border: 1px solid var
 .sw.band { background: var(--text-2); opacity: .35; }
 .tip-x { position: absolute; top: 2px; right: 2px; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font-size: 20px; line-height: 1; cursor: pointer; }
 .tip-x:active { background: var(--surface); color: var(--text); }
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chart-head h2 { margin: 0; }
+.zoom { display: flex; gap: 6px; }
+.zoom button { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
+.zoom button:active { background: var(--line); }
+.wchart { display: flex; }
+.wchart .yax { flex: none; display: block; }
+.wscroll { flex: 1; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.wscroll svg { display: block; overflow: visible; }
+.chart text.day { fill: var(--text); font-weight: 600; }
