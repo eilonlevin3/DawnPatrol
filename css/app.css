@@ -140,6 +140,6 @@ select { background: var(--surface-2); color: var(--text); border: 1px solid var
 .zoom button:active { background: var(--line); }
 .wchart { display: flex; }
 .wchart .yax { flex: none; display: block; }
-.wscroll { flex: 1; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.wscroll { flex: 1; overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .wscroll svg { display: block; overflow: visible; }
 .chart text.day { fill: var(--text); font-weight: 600; }

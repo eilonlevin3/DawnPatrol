@@ -57,6 +57,11 @@ Home-screen setup: Safari → https://eilonlevin3.github.io/DawnPatrol/ → Shar
   this year (blue) vs usual = mean of past years, smoothed ±3 days, with a coldest-to-warmest band; month table and a
   common wetsuit guide (24+ boardshorts, 21-24 shorty/2 mm, 18-21 3/2, 15-18 4/3, else 5/4).
 
+- **Waves, hour by hour, on top of Surf** (owner, 2026-12-22): fixed y axis plus a horizontally scrolling plot;
+  zoom = px per hour (fit-the-week to 44, saved in `dp-wave-zoom`, first time 4 = about 3 days). Pinch, ctrl+wheel and
+  −/+ (animated ×2) stretch the drawn SVG every frame and redraw it crisp when the gesture ends (smoothness). Hour
+  labels every 1/2/3/6/12 h by zoom; zoomed in, the day is named at 06, 12 and 18. Tooltip has a × to close.
+
 ## Ideas not built yet (ask the owner first)
 
 - Other spots or trails; a notification the evening before a good morning; Israeli Meteorological Service data.

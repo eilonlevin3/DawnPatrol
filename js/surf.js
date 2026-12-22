@@ -142,7 +142,7 @@
     const base = y(0);
     const view = () => Math.max(280, (box.clientWidth || 340) - L);
     const fit = () => view() / n;
-    const MAXZ = 28;
+    const MAXZ = 44; // fully zoomed in: every hour labelled
     let pph = Math.min(MAXZ, Math.max(fit(), +(localStorage.getItem('dp-wave-zoom') || 0) || 4)); // first time: about 3 days on screen
 
     // Fixed y axis on the left, scrolling plot on the right.
@@ -154,18 +154,19 @@
 
     function draw(keepHour) {
       const W = Math.round(pph * n), bw = pph;
-      let svg = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" width="' + W + '" height="' + Ht + '" role="img" aria-label="Hourly wave height in metres">';
+      let svg = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" width="' + W + '" height="' + Ht + '" preserveAspectRatio="none" role="img" aria-label="Hourly wave height in metres">';
       H.forEach((x, i) => { if (!light(x)) svg += '<rect class="night" x="' + (i * bw) + '" y="' + T + '" width="' + (bw + 0.5) + '" height="' + (base - T) + '"/>'; });
       for (let g = 0; g <= top + 1e-9; g += top > 2 ? 1 : 0.5) svg += '<line class="grid" x1="0" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '"/>';
-      const hourStep = bw >= 22 ? 3 : bw >= 11 ? 6 : bw >= 6 ? 12 : 0;
+      const hourStep = bw >= 18 ? 1 : bw >= 9 ? 2 : bw >= 6 ? 3 : bw >= 3 ? 6 : bw >= 1.8 ? 12 : 0;
       H.forEach((x, i) => {
         const X = i * bw, hh = +x.t.slice(11, 13);
         const hgt = Math.max(1, base - y(x.h));
         svg += '<path class="wbar" d="' + DP.bike.roundTop(X + (bw > 4 ? 0.5 : 0.25), base - hgt, Math.max(0.6, bw - (bw > 4 ? 1 : 0.5)), hgt) + '"/>';
         svg += '<rect class="rs ' + cls(x.r) + '" x="' + X + '" y="' + (base + 4) + '" width="' + (bw + 0.3) + '" height="' + strip + '"/>';
         if (hh === 0 && i > 0) svg += '<line class="midnight" x1="' + X + '" x2="' + X + '" y1="' + T + '" y2="' + (base + 4 + strip) + '"/>';
-        if (hourStep && hh % hourStep === 0 && !(hh === 12 && bw < 11)) svg += '<text class="ax hr" x="' + (X + bw / 2) + '" y="' + (base + strip + 16) + '" text-anchor="middle">' + String(hh).padStart(2, '0') + '</text>';
-        if (hh === 12) svg += '<text class="ax' + (hourStep ? ' day' : '') + '" x="' + (X + bw / 2) + '" y="' + (Ht - 4) + '" text-anchor="middle">' + dayLabel(x.t.slice(0, 10)).split(' ').slice(0, 2).join(' ') + '</text>';
+        if (hourStep && hh % hourStep === 0) svg += '<text class="ax hr" x="' + (X + bw / 2) + '" y="' + (base + strip + 16) + '" text-anchor="middle">' + String(hh).padStart(2, '0') + '</text>';
+        // Day name at noon; zoomed in, also at 06 and 18 so a day is named on every screen.
+        if (hh === 12 || (bw >= 9 && (hh === 6 || hh === 18))) svg += '<text class="ax' + (hourStep ? ' day' : '') + '" x="' + (X + bw / 2) + '" y="' + (Ht - 4) + '" text-anchor="middle">' + dayLabel(x.t.slice(0, 10)).split(' ').slice(0, 2).join(' ') + '</text>';
       });
       svg += '<line class="base" x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '"/>';
       svg += '<line class="cross" id="cross" x1="0" x2="0" y1="' + T + '" y2="' + base + '" visibility="hidden"/>';
@@ -185,31 +186,66 @@
       hit.addEventListener('click', (e) => { show(e.clientX); e.stopPropagation(); });
       hit.addEventListener('mouseleave', (e) => { if (!(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('#tip'))) tip(null); });
     }
-    const centerHour = () => (sc.scrollLeft + sc.clientWidth / 2) / pph;
-    function zoomTo(z, hour) {
-      const nz = Math.min(MAXZ, Math.max(fit(), z));
-      if (Math.abs(nz - pph) < 0.01) return;
-      pph = nz; try { localStorage.setItem('dp-wave-zoom', String(pph)); } catch (e) {}
-      tip(null); draw(hour);
+    // Smooth zoom: while zooming, stretch the drawn chart (cheap, every frame), then redraw it crisp at the end.
+    const clampZ = (z) => Math.min(MAXZ, Math.max(fit(), z));
+    const save = () => { try { localStorage.setItem('dp-wave-zoom', String(pph)); } catch (e) {} };
+    function stretch(z, hour, off) {
+      pph = z;
+      const s = sc.querySelector('svg'); if (s) s.setAttribute('width', Math.round(pph * n));
+      sc.scrollLeft = hour * pph - off;
+    }
+    function settle(hour, off) { draw(null); sc.scrollLeft = hour * pph - off; save(); }
+    let anim = 0;
+    function zoomTo(z) {
+      const to = clampZ(z), from = pph;
+      if (Math.abs(to - from) < 0.01) return;
+      const atStart = sc.scrollLeft < 2, off = atStart ? 0 : sc.clientWidth / 2; // at the start (now), zoom keeps the start
+      const hour = (sc.scrollLeft + off) / pph;
+      tip(null); cancelAnimationFrame(anim);
+      const t0 = performance.now(), dur = 220;
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        stretch(from * Math.pow(to / from, e), hour, off); // geometric, so ×2 feels even all the way
+        if (k < 1) anim = requestAnimationFrame(step); else settle(hour, off);
+      };
+      anim = requestAnimationFrame(step);
     }
     draw(null);
-    card.querySelectorAll('.zoom button').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); zoomTo(pph * (b.dataset.z > 0 ? 2 : 0.5), sc.scrollLeft < 2 ? null : centerHour()); }; }); // at the start (now), zoom keeps the start
-    // Pinch with two fingers: zoom around the point between them.
-    let pinch = null;
+    card.querySelectorAll('.zoom button').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); zoomTo(pph * (b.dataset.z > 0 ? 2 : 0.5)); }; });
+    // Pinch with two fingers: zoom around the point between them, and pan with it.
+    let pinch = null, frame = 0;
+    const mid = (e) => (e.touches[0].clientX + e.touches[1].clientX) / 2 - sc.getBoundingClientRect().left;
+    const gap = (e) => Math.abs(e.touches[0].clientX - e.touches[1].clientX) || 1;
     sc.addEventListener('touchstart', (e) => {
       if (e.touches.length !== 2) return;
-      const [a, b] = e.touches, r = sc.getBoundingClientRect(), mid = (a.clientX + b.clientX) / 2;
-      pinch = { d: Math.abs(a.clientX - b.clientX) || 1, z: pph, hour: (sc.scrollLeft + mid - r.left) / pph, off: mid - r.left };
+      cancelAnimationFrame(anim); tip(null);
+      const off = mid(e);
+      pinch = { d: gap(e), z: pph, hour: (sc.scrollLeft + off) / pph, off };
     }, { passive: true });
     sc.addEventListener('touchmove', (e) => {
       if (!pinch || e.touches.length !== 2) return;
       e.preventDefault();
-      const [a, b] = e.touches;
-      const nz = Math.min(MAXZ, Math.max(fit(), pinch.z * (Math.abs(a.clientX - b.clientX) || 1) / pinch.d));
-      if (Math.abs(nz - pph) / pph < 0.04) return;
-      pph = nz; tip(null); draw(null); sc.scrollLeft = pinch.hour * pph - pinch.off;
+      pinch.nz = clampZ(pinch.z * gap(e) / pinch.d); pinch.off = mid(e);
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pinch && pinch.nz) stretch(pinch.nz, pinch.hour, pinch.off); });
     }, { passive: false });
-    sc.addEventListener('touchend', () => { if (pinch) { try { localStorage.setItem('dp-wave-zoom', String(pph)); } catch (e) {} } pinch = null; });
+    const endPinch = (e) => {
+      if (!pinch || e.touches.length >= 2) return;
+      cancelAnimationFrame(frame); frame = 0;
+      const p = pinch; pinch = null;
+      if (p.nz) { pph = p.nz; settle(p.hour, p.off); }
+    };
+    sc.addEventListener('touchend', endPinch);
+    sc.addEventListener('touchcancel', endPinch);
+    // Trackpad pinch on a computer (arrives as ctrl + wheel).
+    let wheelT = 0, wheel = null;
+    sc.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault(); tip(null);
+      const off = e.clientX - sc.getBoundingClientRect().left;
+      if (!wheel) wheel = { hour: (sc.scrollLeft + off) / pph };
+      stretch(clampZ(pph * Math.exp(-e.deltaY * 0.01)), wheel.hour, off);
+      clearTimeout(wheelT); wheelT = setTimeout(() => { settle(wheel.hour, off); wheel = null; }, 150);
+    }, { passive: false });
   }
 
   // ---- Water temperature through the year ----
